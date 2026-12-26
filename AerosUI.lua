@@ -52,6 +52,10 @@ local Workspace = game:GetService("Workspace")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local SoundService = game:GetService("SoundService")
+local VirtualUser = nil
+pcall(function()
+	VirtualUser = game:GetService("VirtualUser")
+end)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -68,6 +72,13 @@ screenGui.IgnoreGuiInset = true
 screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.DisplayOrder = 999
 screenGui.Parent = playerGui
+
+statusLabel = lbl(screenGui, {
+	Name = "Status", Position = UDim2.new(0.5, -180, 1, -52), Size = UDim2.new(0, 360, 0, 20),
+	BackgroundTransparency = 0.25, BackgroundColor3 = COL.menu, Text = "", TextColor3 = COL.warn,
+	Font = FONT_MED, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 900, TextTransparency = 1,
+})
+rnd(statusLabel, 8)
 
 ---------------------------------------------------------------------------
 -- Палитра и константы
@@ -95,19 +106,19 @@ local FONT = Enum.Font.Gotham
 local FONT_MED = Enum.Font.GothamMedium
 local FONT_BOLD = Enum.Font.GothamBold
 
-local MAIN_W = 446
-local MAIN_H = 348
-local SIDEBAR_W = 112
-local CONTENT_W = MAIN_W - SIDEBAR_W -- 334
-local PREVIEW_W = 178
-local PREVIEW_GAP = 6
-local HUB_W = MAIN_W + PREVIEW_GAP + PREVIEW_W -- 630
-local CARD_W = 98
-local CARD_H = 86
-local GRID_PAD = 8
+local MAIN_W = 560
+local MAIN_H = 430
+local SIDEBAR_W = 140
+local CONTENT_W = MAIN_W - SIDEBAR_W -- 420
+local PREVIEW_W = 224
+local PREVIEW_GAP = 8
+local HUB_W = MAIN_W + PREVIEW_GAP + PREVIEW_W -- 792
+local CARD_W = 122
+local CARD_H = 104
+local GRID_PAD = 10
 local GRID_COLS = 3
-local DEFAULT_POS = UDim2.new(0.5, 0, 0, 48)
-local STACK_PREVIEW_H = 174
+local DEFAULT_POS = UDim2.new(0.5, 0, 0, 24)
+local STACK_PREVIEW_H = 210
 local previewPanelW, previewPanelH = PREVIEW_W, MAIN_H - 34
 
 -- Настройки меню (значения по умолчанию; часть названий палитры и поведения
@@ -122,6 +133,14 @@ local SETTINGS = {
 	blur = false,
 	accent = "Ocean",
 	menuKey = Enum.KeyCode.RightShift,
+	showFpsPing = false,
+	showKeybinds = false,
+	language = "en",
+	antiAfk = false,
+	screenStretch = 0,
+	trollyNpc = true,
+	trollyDances = true,
+	trollyVolume = 100,
 }
 local ACCENTS = {
 	Ocean = Color3.fromRGB(86, 168, 255),
@@ -280,6 +299,11 @@ pcall(function()
 		getgenv().AerosUI = Aeros
 	end
 end)
+
+-- Status label created after screenGui init (will be moved there)
+statusLabel = nil
+
+-- Status label created after screenGui init (will be moved there)
 
 local function fireChange(name, value)
 	Aeros.Config[name] = value
@@ -1006,6 +1030,27 @@ local previewSecondary = button(preview, {
 	ZIndex = 4,
 })
 corner(previewSecondary, 7)
+local avatarIdBox = new("TextBox", {
+	Name = "AvatarIdBox",
+	Visible = false,
+	Position = UDim2.new(0, 8, 1, -86),
+	Size = UDim2.new(1, -16, 0, 22),
+	BackgroundColor3 = COL.field,
+	BackgroundTransparency = 0.1,
+	BorderSizePixel = 0,
+	Font = FONT,
+	TextSize = 10,
+	TextColor3 = COL.text,
+	PlaceholderText = "User ID / username (жир.lua avatar)",
+	PlaceholderColor3 = COL.muted,
+	Text = "",
+	ClearTextOnFocus = false,
+	AutoLocalize = false,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	ZIndex = 4,
+}, preview)
+corner(avatarIdBox, 7)
+new("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, avatarIdBox)
 for _, actionButton in ipairs({ previewPrimary, previewSecondary }) do
 	actionButton.MouseEnter:Connect(function()
 		actionButton.BackgroundTransparency = 0
@@ -1016,15 +1061,19 @@ for _, actionButton in ipairs({ previewPrimary, previewSecondary }) do
 end
 
 local function refreshPreviewActionLayout()
-	local singleW = math.clamp(previewPanelW - 24, 58, 190)
-	local bw = math.clamp((previewPanelW - 32) / 2, 58, 110)
+	local singleW = math.clamp(previewPanelW - 24, 58, 240)
+	local bw = math.clamp((previewPanelW - 32) / 2, 58, 132)
 	if previewSecondary.Visible then
 		local startX = (previewPanelW - (bw * 2 + 8)) / 2
+		avatarIdBox.Position = UDim2.new(0, (previewPanelW - singleW) / 2, 1, -86)
+		avatarIdBox.Size = UDim2.new(0, singleW, 0, 22)
 		previewPrimary.Position = UDim2.new(0, startX, 1, -58)
 		previewPrimary.Size = UDim2.new(0, bw, 0, 22)
 		previewSecondary.Position = UDim2.new(0, startX + bw + 8, 1, -58)
 		previewSecondary.Size = UDim2.new(0, bw, 0, 22)
 	else
+		avatarIdBox.Position = UDim2.new(0, (previewPanelW - singleW) / 2, 1, -86)
+		avatarIdBox.Size = UDim2.new(0, singleW, 0, 22)
 		previewPrimary.Position = UDim2.new(0, (previewPanelW - singleW) / 2, 1, -58)
 		previewPrimary.Size = UDim2.new(0, singleW, 0, 22)
 	end
@@ -1207,6 +1256,19 @@ local function resetPreviewView()
 	refreshPreviewCamera(0)
 end
 
+local previewPulseImage = new("ImageLabel", {
+	Name = "PulsePreview",
+	Visible = false,
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	Position = UDim2.new(0.5, -90, 0, 8),
+	Size = UDim2.new(0, 180, 0, 180),
+	Image = "",
+	ImageTransparency = 0,
+	ScaleType = Enum.ScaleType.Fit,
+	ZIndex = 2,
+}, preview)
+
 local function updatePreview(item)
 	for _, child in ipairs(previewWorld:GetChildren()) do
 		child:Destroy()
@@ -1216,6 +1278,8 @@ local function updatePreview(item)
 		previewName.Text = "No skin selected"
 		previewViewport.Visible = false
 		previewAvatarImage.Visible = false
+		previewPulseImage.Visible = false
+		avatarIdBox.Visible = false
 		previewReset.Visible = false
 		previewPrimary.Visible = false
 		previewSecondary.Visible = false
@@ -1224,7 +1288,10 @@ local function updatePreview(item)
 	if item.kind == "avatar" then
 		previewViewport.Visible = false
 		previewAvatarImage.Visible = true
+		previewPulseImage.Visible = false
 		previewReset.Visible = false
+		avatarIdBox.Visible = true
+		avatarIdBox.Text = tostring(item.sourceCode or item.userId or "")
 		previewAvatarImage.Image = ""
 		previewAvatarImage.ImageTransparency = 1
 		previewAvatarInitial.Text = string.upper(string.sub(item.name, 1, 1))
@@ -1238,19 +1305,27 @@ local function updatePreview(item)
 		refreshPreviewActionLayout()
 		return
 	end
-	previewViewport.Visible = true
+	avatarIdBox.Visible = false
 	previewAvatarImage.Visible = false
-	previewReset.Visible = true
-	buildItemModel(previewWorld, item, true)
-	previewName.Text = item.name
-	if item.pulse then
+	if item.pulse and item.asset then
+		previewViewport.Visible = false
+		previewPulseImage.Visible = true
+		previewPulseImage.Image = "rbxthumb://type=Asset&w=420&h=420&id=" .. tostring(item.asset)
+		previewReset.Visible = false
 		previewPrimary.Visible = true
 		previewPrimary.Text = "Copy asset ID"
 		previewSecondary.Visible = false
-	else
-		previewPrimary.Visible = false
-		previewSecondary.Visible = false
+		previewName.Text = item.name .. " · " .. tostring(item.category)
+		refreshPreviewActionLayout()
+		return
 	end
+	previewViewport.Visible = true
+	previewPulseImage.Visible = false
+	previewReset.Visible = true
+	buildItemModel(previewWorld, item, true)
+	previewName.Text = item.name
+	previewPrimary.Visible = false
+	previewSecondary.Visible = false
 	refreshPreviewActionLayout()
 	resetPreviewView()
 end
@@ -2095,44 +2170,141 @@ local function buildDropdown(row, rowW, ctrl)
 end
 
 local PAGE_DEFS = {
-	{ id = "Main", icon = "◆", items = {
-		{ type = "toggle", name = "Enabled", value = true },
-		{ type = "toggle", name = "Stream Proof", value = false },
-		{ type = "toggle", name = "Auto Inject", value = true },
+	{ id = "Sheriff", icon = "🛡", items = {
+		{ type = "toggle", name = "Silent Aim", value = false },
+		{ type = "toggle", name = "Aimbot", value = false },
+		{ type = "toggle", name = "Gun FOV", value = false },
+		{ type = "slider", name = "FOV Size", value = 220, min = 20, max = 800, step = 5 },
+		{ type = "toggle", name = "Auto Shoot", value = false },
+		{ type = "toggle", name = "Wall Check", value = true },
+		{ type = "dropdown", name = "Prediction", options = { "Off", "Basic", "Advanced" }, value = "Basic" },
+		{ type = "button", name = "Status: needs MM2 runtime (AimEngine/GunFeature)", status = "Info" },
 	} },
-	{ id = "Visuals", icon = "◎", items = {
-		{ type = "toggle", name = "ESP", value = false },
-		{ type = "toggle", name = "Boxes", value = false },
-		{ type = "toggle", name = "Tracers", value = false },
-		{ type = "slider", name = "Max Distance", value = 500, min = 50, max = 2000, step = 10 },
+	{ id = "Murderer", icon = "⚔", items = {
+		{ type = "toggle", name = "Kill Aura", value = false },
+		{ type = "slider", name = "Aura Range", value = 20, min = 5, max = 60, step = 1 },
+		{ type = "toggle", name = "Auto Knife Throw", value = false },
+		{ type = "toggle", name = "Knife Aimbot", value = false },
+		{ type = "toggle", name = "Kill All (loop)", value = false },
+		{ type = "dropdown", name = "Target", options = { "Closest", "Sheriff", "All" }, value = "Closest" },
+		{ type = "button", name = "Status: needs MM2 runtime (MurderFeature/KnifeAim)", status = "Info" },
 	} },
 	{ id = "Player", icon = "◉", items = {
-		{ type = "toggle", name = "Speed Boost", value = false },
-		{ type = "slider", name = "Speed", value = 16, min = 1, max = 200, step = 1 },
+		{ type = "slider", name = "WalkSpeed", value = 16, min = 8, max = 200, step = 1 },
+		{ type = "slider", name = "JumpPower", value = 50, min = 20, max = 300, step = 1 },
 		{ type = "toggle", name = "Infinite Jump", value = false },
+		{ type = "toggle", name = "NoClip", value = false },
+		{ type = "slider", name = "Camera FOV", value = 70, min = 60, max = 120, step = 1 },
+		{ type = "slider", name = "Gravity", value = 196, min = 0, max = 400, step = 1 },
+		{ type = "button", name = "Apply Local Movement", status = "Run ›", action = function() if layoutHooks.applyLocalMovement then layoutHooks.applyLocalMovement() end end },
+		{ type = "button", name = "Status: generic Roblox (Movement MM2 parts need runtime)", status = "Info" },
 	} },
-	{ id = "Misc", icon = "•••", items = {
-		{ type = "toggle", name = "Anti AFK", value = false },
-		{ type = "toggle", name = "FOV Boost", value = false },
-		{ type = "slider", name = "FOV", value = 70, min = 60, max = 120, step = 1 },
+	{ id = "Visuals", icon = "◎", items = {
+		{ type = "toggle", name = "ESP Enabled", value = false },
+		{ type = "toggle", name = "Boxes", value = false },
+		{ type = "toggle", name = "Names", value = false },
+		{ type = "toggle", name = "Tracers", value = false },
+		{ type = "toggle", name = "Chams", value = false },
+		{ type = "slider", name = "Max Distance", value = 500, min = 50, max = 5000, step = 50 },
+		{ type = "dropdown", name = "Subtab", options = { "ESP", "World", "Weather", "Sky", "Effects", "Auras", "Skins" }, value = "ESP" },
+		{ type = "button", name = "Status: needs MM2 runtime (EspFeature/VisualWorld/Weather/SkyFx)", status = "Info" },
 	} },
-	{ id = "Auto farm", icon = "↻", items = {
-		{ type = "toggle", name = "Auto Farm", value = false },
-		{ type = "slider", name = "Delay", value = 0.5, min = 0.1, max = 5, step = 0.1, suffix = "s" },
-		{ type = "dropdown", name = "Mode", options = { "Normal", "Fast", "Safe" }, value = "Normal" },
+	{ id = "Farm", icon = "↻", items = {
+		{ type = "toggle", name = "Auto Farm Coins", value = false },
+		{ type = "toggle", name = "Auto Role Farm", value = false },
+		{ type = "toggle", name = "Auto Boxes", value = false },
+		{ type = "dropdown", name = "Mode", options = { "Coin", "Role", "Boxes", "Webhook" }, value = "Coin" },
+		{ type = "slider", name = "Farm Delay", value = 0.5, min = 0.1, max = 5, step = 0.1, suffix = "s" },
+		{ type = "button", name = "Status: needs MM2 runtime (FarmRuntime/RoleFarm/BoxFarm)", status = "Info" },
 	} },
-	{ id = "Cosmetics", icon = "✦", items = {
-		{ type = "toggle", name = "Randomizer", value = false },
-		{ type = "dropdown", name = "Theme", options = { "Aeros", "Midnight", "Frost" }, value = "Aeros" },
+	{ id = "Teleport", icon = "⌖", items = {
+		{ type = "dropdown", name = "Target", options = { "Lobby", "Map", "Murderer", "Sheriff", "Gun Drop" }, value = "Lobby" },
+		{ type = "button", name = "Teleport (needs MM2 map/roles)", status = "Run ›", action = function()
+			notify("Телепорт к ролям/дропу требует MM2 runtime (RoleData/GunDrop). Без выдуманных путей не выполняю.")
+		end },
+		{ type = "button", name = "Save Position", status = "Run ›", action = function()
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				Aeros.Config["_savedCFrame"] = hrp.CFrame
+				notify("Позиция сохранена")
+			else
+				notify("Нет HumanoidRootPart")
+			end
+		end },
+		{ type = "button", name = "Teleport to Saved", status = "Run ›", action = function()
+			local cf = Aeros.Config["_savedCFrame"]
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if cf and hrp then
+				pcall(function() hrp.CFrame = cf end)
+				notify("Телепорт на сохранённую позицию")
+			else
+				notify("Нет сохранённой позиции/персонажа")
+			end
+		end },
+		{ type = "button", name = "Status: needs MM2 runtime (TeleportFeature)", status = "Info", action = function() notify("Роли/Map/GunDrop из жир.lua требуют игровой runtime.") end },
+	} },
+	{ id = "Troll", icon = "☻", items = {
+		{ type = "toggle", name = "Fling", value = false },
+		{ type = "toggle", name = "Touch Fling", value = false },
+		{ type = "toggle", name = "Fake Lag", value = false },
+		{ type = "toggle", name = "Spin", value = false },
+		{ type = "button", name = "Status: needs MM2 runtime (FlingFeature)", status = "Info" },
+	} },
+	{ id = "Animations", icon = "☺", items = {
+		{ type = "dropdown", name = "Tab", options = { "Bundles", "Emotes", "Skins", "Favorites" }, value = "Bundles" },
+		{ type = "toggle", name = "Auto Emote", value = false },
+		{ type = "slider", name = "Emote Speed", value = 1, min = 0.1, max = 3, step = 0.1 },
+		{ type = "button", name = "Status: needs MM2 runtime (AnimationFeature)", status = "Info" },
+	} },
+	{ id = "Music", icon = "♪", items = {
+		{ type = "dropdown", name = "Tab", options = { "Boombox", "Sounds", "SoundCloud" }, value = "Boombox" },
+		{ type = "toggle", name = "Music Player", value = false },
+		{ type = "slider", name = "Volume", value = 50, min = 0, max = 100, step = 1, suffix = "%" },
+		{ type = "button", name = "Status: needs MM2 runtime (Boombox/Music)", status = "Info" },
 	} },
 	{ id = "Skins", icon = "◈" },
-	{ id = "Emotes", icon = "☺", items = {
-		{ type = "toggle", name = "Auto Emote", value = false },
-		{ type = "toggle", name = "Spam", value = false },
-		{ type = "dropdown", name = "Pack", options = { "Default", "Dance", "Funny" }, value = "Default" },
+	{ id = "Chat", icon = "💬", items = {
+		{ type = "toggle", name = "Enable Chat Relay", value = false },
+		{ type = "button", name = "Status: needs MM2 runtime (Chat relay)", status = "Info" },
+	} },
+	{ id = "Pulse Users", icon = "👥", items = {
+		{ type = "button", name = "Refresh users (needs runtime)", status = "Run ›" },
+		{ type = "button", name = "Status: needs MM2 runtime (Pulse Users)", status = "Info" },
+	} },
+	{ id = "Mobile", icon = "📱", items = {
+		{ type = "toggle", name = "Mobile Buttons", value = true },
+		{ type = "dropdown", name = "Style", options = { "Pulse", "Glass", "Compact" }, value = "Pulse" },
+		{ type = "button", name = "Status: needs MM2 runtime (Mobile HUD)", status = "Info" },
+	} },
+	{ id = "Config Hub", icon = "☰", items = {
+		{ type = "button", name = "Save Config (local)", status = "Run ›", action = function()
+			local ok, encoded = pcall(function() return game:GetService("HttpService"):JSONEncode(Aeros.Config) end)
+			if ok and type(writefile) == "function" then
+				pcall(writefile, "AerosUI_config.json", encoded)
+				notify("Конфиг сохранён: AerosUI_config.json")
+			else
+				notify("Сохранение недоступно (нет writefile/JSON)")
+			end
+		end },
+		{ type = "button", name = "Load Config (local)", status = "Run ›", action = function()
+			if type(readfile) ~= "function" or type(isfile) ~= "function" then notify("Загрузка недоступна (нет readfile)") return end
+			local ok, data = pcall(function()
+				if not isfile("AerosUI_config.json") then return nil end
+				return game:GetService("HttpService"):JSONDecode(readfile("AerosUI_config.json"))
+			end)
+			if ok and type(data) == "table" then
+				for k,v in pairs(data) do Aeros.Config[k]=v end
+				notify("Конфиг загружен (значения в Aeros.Config)")
+			else
+				notify("Файл конфига не найден/битый")
+			end
+		end },
+		{ type = "button", name = "Status: local config only; cloud hub needs runtime", status = "Info", action = function() notify("Cloud Config Hub из жир.lua требует runtime/сервер. Локальный конфиг работает.") end },
 	} },
 	{ id = "Settings", icon = "⚙", items = {
-		{ type = "slider", name = "UI Scale", value = SETTINGS.uiScale, min = 0.6, max = 1.4, step = 0.05, suffix = "x",
+		{ type = "slider", name = "UI Scale", value = SETTINGS.uiScale, min = 0.6, max = 1.6, step = 0.05, suffix = "x",
 			onChange = function(v) if layoutHooks.applySettings then layoutHooks.applySettings("UI Scale", v) end end },
 		{ type = "toggle", name = "Fit to Screen", value = SETTINGS.fitToScreen,
 			onChange = function(v) if layoutHooks.applySettings then layoutHooks.applySettings("Fit to Screen", v) end end },
@@ -2150,14 +2322,43 @@ local PAGE_DEFS = {
 			onChange = function(v) if layoutHooks.applySettings then layoutHooks.applySettings("Launcher Button", v) end end },
 		{ type = "toggle", name = "Blur Background", value = SETTINGS.blur,
 			onChange = function(v) if layoutHooks.applySettings then layoutHooks.applySettings("Blur Background", v) end end },
+		{ type = "toggle", name = "Show FPS / Ping", value = SETTINGS.showFpsPing,
+			onChange = function(v) if layoutHooks.applySettings then layoutHooks.applySettings("Show FPS / Ping", v) end end },
+		{ type = "toggle", name = "Show Keybinds", value = SETTINGS.showKeybinds,
+			onChange = function(v) if layoutHooks.applySettings then layoutHooks.applySettings("Show Keybinds", v) end end },
+		{ type = "dropdown", name = "Language", value = SETTINGS.language == "ru" and "Русский" or "English", options = { "English", "Русский" },
+			onChange = function(v) if layoutHooks.applySettings then layoutHooks.applySettings("Language", v) end end },
 		{ type = "button", id = "MenuKey", name = "Menu Key: RightShift", status = "Change ›",
 			action = function(ctrl) if layoutHooks.startKeybindCapture then layoutHooks.startKeybindCapture(ctrl) end end },
+		{ type = "toggle", name = "Anti AFK", value = SETTINGS.antiAfk,
+			onChange = function(v) if layoutHooks.applySettings then layoutHooks.applySettings("Anti AFK", v) end end },
+		{ type = "slider", name = "Screen Stretch", value = SETTINGS.screenStretch, min = 0, max = 100, step = 1, suffix = "%",
+			onChange = function(v) if layoutHooks.applySettings then layoutHooks.applySettings("Screen Stretch", tonumber(v)) end end },
+		{ type = "toggle", name = "Trolly NPC", value = SETTINGS.trollyNpc,
+			onChange = function(v) SETTINGS.trollyNpc=v if type(__pulseNpc)=="table" then __pulseNpc.setOn(v) end end },
+		{ type = "toggle", name = "Trolly Dances", value = SETTINGS.trollyDances,
+			onChange = function(v) SETTINGS.trollyDances=v if type(__pulseNpc)=="table" then __pulseNpc.setDances(v) end end },
+		{ type = "slider", name = "Trolly Volume", value = SETTINGS.trollyVolume, min = 0, max = 100, step = 1, suffix = "%",
+			onChange = function(v) SETTINGS.trollyVolume=tonumber(v) if type(__pulseNpc)=="table" then __pulseNpc.setVolume(tonumber(v)) end end },
 		{ type = "button", name = "Reset Appearance & Position", status = "Reset ›",
 			action = function() if layoutHooks.resetAppearance then layoutHooks.resetAppearance() end end },
-		{ type = "button", name = "Reset UI Position", status = "Run ›",
-			action = function() if layoutHooks.resetPosition then layoutHooks.resetPosition() end end },
 		{ type = "button", name = "Unload Aeros UI", status = "Unload ›",
 			action = function() if layoutHooks.unload then layoutHooks.unload() end end },
+	} },
+	{ id = "Server", icon = "🌐", items = {
+		{ type = "button", name = "Rejoin Server", status = "Run ›", action = function()
+			local ts = game:GetService("TeleportService")
+			local ok, err = pcall(function() ts:Teleport(game.PlaceId, player) end)
+			notify(ok and "Rejoin запущен" or ("Rejoin ошибка: " .. tostring(err)))
+		end },
+		{ type = "button", name = "Server Hop", status = "Run ›", action = function()
+			notify("Server Hop требует API списка серверов (MM2/runtime). Не выдумываю endpoint.")
+		end },
+		{ type = "button", name = "Copy Job ID", status = "Run ›", action = function()
+			local ok = copyToClipboard(game.JobId)
+			notify(ok and ("JobId скопирован: " .. tostring(game.JobId)) or ("JobId: " .. tostring(game.JobId)))
+		end },
+		{ type = "button", name = "Status: needs MM2/runtime services", status = "Info", action = function() notify("Rejoin/JobId локальные; Hop/MapVote из жир.lua требуют runtime.") end },
 	} },
 }
 
@@ -2640,6 +2841,30 @@ local function applySettings(name, value)
 	elseif name == "Blur Background" then
 		SETTINGS.blur = value and true or false
 		refreshBlur()
+	elseif name == "Show FPS / Ping" then
+		SETTINGS.showFpsPing = value and true or false
+		if layoutHooks.setFpsPing then layoutHooks.setFpsPing(SETTINGS.showFpsPing) end
+	elseif name == "Show Keybinds" then
+		SETTINGS.showKeybinds = value and true or false
+		if layoutHooks.setKeybinds then layoutHooks.setKeybinds(SETTINGS.showKeybinds) end
+	elseif name == "Language" then
+		SETTINGS.language = (value == "Русский" or value == "ru") and "ru" or "en"
+	elseif name == "Anti AFK" then
+		SETTINGS.antiAfk = value and true or false
+	elseif name == "Screen Stretch" then
+		SETTINGS.screenStretch = math.clamp(tonumber(value) or 0, 0, 100)
+	elseif name == "Trolly NPC" then
+		SETTINGS.trollyNpc = value and true or false
+		if type(__pulseNpc) ~= "table" then return end
+		__pulseNpc.setOn(value)
+	elseif name == "Trolly Dances" then
+		SETTINGS.trollyDances = value and true or false
+		if type(__pulseNpc) ~= "table" then return end
+		__pulseNpc.setDances(value)
+	elseif name == "Trolly Volume" then
+		SETTINGS.trollyVolume = math.clamp(tonumber(value) or 100, 0, 100)
+		if type(__pulseNpc) ~= "table" then return end
+		__pulseNpc.setVolume(tonumber(value))
 	end
 end
 
@@ -2652,6 +2877,14 @@ local function resetAppearance()
 	SETTINGS.launcher = true
 	SETTINGS.blur = false
 	SETTINGS.accent = "Ocean"
+	SETTINGS.showFpsPing = false
+	SETTINGS.showKeybinds = false
+	SETTINGS.language = "en"
+	SETTINGS.antiAfk = false
+	SETTINGS.screenStretch = 0
+	SETTINGS.trollyNpc = true
+	SETTINGS.trollyDances = true
+	SETTINGS.trollyVolume = 100
 	layoutHooks._customHue = 205
 	syncControl("UI Scale", 1)
 	syncControl("Fit to Screen", true)
@@ -2662,6 +2895,14 @@ local function resetAppearance()
 	syncControl("Interface Sounds", true)
 	syncControl("Launcher Button", true)
 	syncControl("Blur Background", false)
+	syncControl("Show FPS / Ping", false)
+	syncControl("Show Keybinds", false)
+	syncControl("Language", "en")
+	syncControl("Anti AFK", false)
+	syncControl("Screen Stretch", 0)
+	syncControl("Trolly NPC", true)
+	syncControl("Trolly Dances", true)
+	syncControl("Trolly Volume", 100)
 	applyAccentPreset("Ocean")
 	hubUserMoved = false
 	applyResponsiveLayout()
@@ -2712,6 +2953,143 @@ layoutHooks.unload = function()
 	end
 end
 layoutHooks._customHue = 205
+
+-- ===== Runtime: local movement (generic Roblox) =====
+local noclipConn = nil
+local infJumpConn = nil
+local function getHumanoid()
+	local char = player.Character
+	return char and char:FindFirstChildOfClass("Humanoid") or nil
+end
+layoutHooks.applyLocalMovement = function()
+	local hum = getHumanoid()
+	if hum then
+		local ws = tonumber(Aeros.Config["WalkSpeed"]) or 16
+		local jp = tonumber(Aeros.Config["JumpPower"]) or 50
+		pcall(function() hum.WalkSpeed = ws end)
+		pcall(function() hum.UseJumpPower = true hum.JumpPower = jp end)
+	end
+	local cam = Workspace.CurrentCamera
+	if cam then
+		local fov = tonumber(Aeros.Config["Camera FOV"]) or 70
+		pcall(function() cam.FieldOfView = fov end)
+	end
+	local g = tonumber(Aeros.Config["Gravity"])
+	if g then pcall(function() Workspace.Gravity = g end) end
+	notify("Локальные параметры применены (WalkSpeed/Jump/FOV/Gravity)")
+end
+
+local function setNoClip(on)
+	if noclipConn then noclipConn:Disconnect() noclipConn = nil end
+	if not on then return end
+	noclipConn = RunService.Stepped:Connect(function()
+		if destroyed then return end
+		local char = player.Character
+		if not char then return end
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") then part.CanCollide = false end
+		end
+	end)
+	trackConnection(noclipConn)
+end
+local function setInfiniteJump(on)
+	if infJumpConn then infJumpConn:Disconnect() infJumpConn = nil end
+	if not on then return end
+	infJumpConn = UserInputService.JumpRequest:Connect(function()
+		if destroyed then return end
+		local hum = getHumanoid()
+		if hum then pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end) end
+	end)
+	trackConnection(infJumpConn)
+end
+
+-- hook config changes for local movement toggles
+local _oldFireChange = fireChange
+fireChange = function(name, value)
+	Aeros.Config[name] = value
+	if name == "NoClip" then setNoClip(value and true or false) end
+	if name == "Infinite Jump" then setInfiniteJump(value and true or false) end
+	if name == "Camera FOV" then local cam=Workspace.CurrentCamera if cam then pcall(function() cam.FieldOfView = tonumber(value) or 70 end) end end
+	if name == "WalkSpeed" then local hum=getHumanoid() if hum then pcall(function() hum.WalkSpeed = tonumber(value) or 16 end) end end
+	if name == "JumpPower" then local hum=getHumanoid() if hum then pcall(function() hum.UseJumpPower=true hum.JumpPower = tonumber(value) or 50 end) end end
+	if name == "Gravity" then pcall(function() Workspace.Gravity = tonumber(value) or 196 end) end
+	if type(Aeros.OnChange) == "function" then pcall(Aeros.OnChange, name, value) end
+end
+
+-- ===== Runtime: Anti AFK / Screen Stretch / FPS-Ping / Keybinds (жир.lua:52562-52620, 52546-52553) =====
+local fpsPingLabel = label(screenGui, {
+	Name = "AerosFpsPing", Visible = false, Position = UDim2.new(0, 12, 0, 8), Size = UDim2.new(0, 220, 0, 20),
+	Text = "FPS: -- | Ping: --", Font = FONT_MED, TextSize = 12, TextColor3 = COL.text, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 700,
+})
+local keybindsLabel = label(screenGui, {
+	Name = "AerosKeybinds", Visible = false, Position = UDim2.new(1, -220, 0, 8), Size = UDim2.new(0, 210, 0, 90),
+	Text = "", Font = FONT, TextSize = 11, TextColor3 = COL.dim, TextXAlignment = Enum.TextXAlignment.Right, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 700,
+})
+local function refreshKeybindsLabel()
+	local lines = { "Menu: " .. tostring(SETTINGS.menuKey.Name) }
+	for name, value in pairs(Aeros.Config) do
+		if type(value) == "boolean" and value == true and #lines < 8 then
+			-- show only a few active toggles to avoid noise
+		end
+	end
+	keybindsLabel.Text = table.concat(lines, "\n")
+end
+layoutHooks.setFpsPing = function(on)
+	SETTINGS.showFpsPing = on and true or false
+	fpsPingLabel.Visible = SETTINGS.showFpsPing
+end
+layoutHooks.setKeybinds = function(on)
+	SETTINGS.showKeybinds = on and true or false
+	keybindsLabel.Visible = SETTINGS.showKeybinds
+	refreshKeybindsLabel()
+end
+
+-- fps/ping + screen stretch (жир.lua:52578-52619, 52546-52553)
+do
+	local accum, frames = 0, 0
+	trackConnection(RunService.RenderStepped:Connect(function(dt)
+		if destroyed then return end
+		accum += dt
+		frames += 1
+		-- Screen Stretch
+		local stretch = tonumber(SETTINGS.screenStretch) or 0
+		if stretch > 0 then
+			local cam = Workspace.CurrentCamera
+			if cam then
+				local scale = 1 - (stretch / 100) * 0.6
+				pcall(function()
+					cam.CFrame = cam.CFrame * CFrame.new(0, 0, 0, 1, 0, 0, 0, scale, 0, 0, 0, 1)
+				end)
+			end
+		end
+		if accum >= 0.5 then
+			local fps = math.floor(frames / math.max(accum, 0.001) + 0.5)
+			local pingMs = 0
+			pcall(function()
+				local stats = game:GetService("Stats")
+				local item = stats.Network.ServerStatsItem["Data Ping"]
+				pingMs = math.floor(item:GetValue() + 0.5)
+			end)
+			if SETTINGS.showFpsPing then
+				fpsPingLabel.Text = "FPS: " .. tostring(fps) .. " | Ping: " .. tostring(pingMs) .. "ms"
+			end
+			if SETTINGS.showKeybinds then refreshKeybindsLabel() end
+			accum, frames = 0, 0
+		end
+	end))
+end
+
+-- Anti AFK (жир.lua:52568-52574)
+trackConnection(player.Idled:Connect(function()
+	if destroyed then return end
+	if not SETTINGS.antiAfk then return end
+	pcall(function()
+		if VirtualUser then
+			VirtualUser:CaptureController()
+			VirtualUser:ClickButton2(Vector2.new())
+		end
+	end)
+end))
 
 local function setMenuVisible(visible)
 	if destroyed then
